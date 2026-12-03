@@ -47,6 +47,7 @@ import (
 	"github.com/bengobox/logistics-service/internal/platform/marketflow"
 	"github.com/bengobox/logistics-service/internal/platform/notify"
 	"github.com/bengobox/logistics-service/internal/platform/subscriptions"
+	"github.com/bengobox/logistics-service/internal/rolesync"
 	"github.com/bengobox/logistics-service/internal/shared/logger"
 )
 
@@ -66,6 +67,26 @@ type App struct {
 	outboxPublisher     *eventslib.Publisher
 	etaUpdater          *dispatch.ETAUpdater
 	batchScheduler      *dispatch.BatchScheduler
+	// roleSync pushes the logistics role catalogue to auth-api in the background at start.
+	roleSync *rolesync.Syncer
+}
+
+// zapRoleSyncLog adapts the role sync's log lines to zap.
+func zapRoleSyncLog(log *zap.Logger) func(level, msg string, fields map[string]any) {
+	return func(level, msg string, fields map[string]any) {
+		zf := make([]zap.Field, 0, len(fields))
+		for k, v := range fields {
+			zf = append(zf, zap.Any(k, v))
+		}
+		switch level {
+		case "error":
+			log.Error(msg, zf...)
+		case "warn":
+			log.Warn(msg, zf...)
+		default:
+			log.Info(msg, zf...)
+		}
+	}
 }
 
 func New(ctx context.Context) (*App, error) {
@@ -435,10 +456,16 @@ func New(ctx context.Context) (*App, error) {
 		outboxPublisher:     outboxPub,
 		etaUpdater:          etaUpdater,
 		batchScheduler:      batchScheduler,
+		roleSync: rolesync.New(rolesync.Config{AuthURL: cfg.Auth.ServiceURL, APIKey: cfg.Auth.InternalServiceKey,
+			Service: "logistics", Log: zapRoleSyncLog(log.Named("rolesync"))},
+			func(ctx context.Context) ([]rolesync.Role, error) { return rbacmod.SSOCatalogue(ctx, entClient) }),
 	}, nil
 }
 
 func (a *App) Run(ctx context.Context) error {
+	// Push the logistics role catalogue to auth-api in the background (bounded retries, never blocks).
+	a.roleSync.Start(ctx)
+
 	// Start outbox background publisher for logistics events
 	if a.outboxPublisher != nil {
 		go func() {

@@ -164,5 +164,19 @@ func (h *RBACHandler) RegisterRoutes(r chi.Router, manage func(http.Handler) htt
 	r.With(manage).Get("/rbac/assignments", h.ListAssignments)
 	r.With(manage).Delete("/rbac/assignments/{id}", h.RevokeRole)
 	r.Get("/rbac/roles", h.ListRoles)
+	r.With(manage).Get("/rbac/roles/unused", h.ListUnusedRoles)
 	r.Get("/rbac/permissions", h.ListPermissions)
+}
+
+// ListUnusedRoles handles GET /{tenant}/rbac/roles/unused: a read-only clean-up report of custom
+// roles nobody holds in any tenant (rbac.UnusedRoles). System roles are never listed; nothing is
+// deleted.
+func (h *RBACHandler) ListUnusedRoles(w http.ResponseWriter, r *http.Request) {
+	views, err := rbac.UnusedRoles(r.Context(), h.client)
+	if err != nil {
+		h.logger.Error("failed to list unused roles", zap.Error(err))
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list unused roles"})
+		return
+	}
+	respondJSON(w, http.StatusOK, map[string]any{"roles": views})
 }

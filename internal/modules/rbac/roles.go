@@ -65,6 +65,9 @@ func SystemRoles() []SystemRole {
 // (they hold every permission).
 func SystemRoleForSSO(role string) string {
 	switch strings.ToLower(role) {
+	case SSORoleAdmin:
+		// The logistics administrator pushed to auth (sso.go): every logistics permission.
+		return RoleAdmin
 	case "dispatcher", "delivery_coordinator", "fleet_manager", "manager":
 		return RoleDispatcher
 	case "driver", "rider", "courier":

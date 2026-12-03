@@ -58,6 +58,8 @@ Plan features alone are not used (every PowerSuite tier carries `basic_logistics
 - **JWT validation**: All protected routes require a valid Bearer token from auth-service (JWKS).
 - **Tenant / user identity**: Logistics does not store users or tenants; it uses `tenant_id` and `user_id` from JWT and syncs tenant metadata via `auth.tenant.created` / `auth.tenant.updated` into `tenant_sync_events`.
 - **Fleet members**: `fleet_members.user_id` is a reference to auth-service user. Rider onboarding uses auth-service for login; logistics stores only rider-specific data (vehicle, documents, KYC).
+- **Role sync to the SSO (2026-12-03)**: at every start, in the background, `internal/rolesync` pushes the system roles to `POST {AUTH_SERVICE_URL}/api/v1/s2s/roles/sync` (`X-API-Key: INTERNAL_SERVICE_KEY`) as one complete catalogue, scope `logistics`, with permission codes: `logistics_admin` (every permission code, read from the database), `dispatcher` and `driver`. `rbac.SystemRoleForSSO` maps `logistics_admin` back to the local `admin` role. Failures retry with exponential backoff and jitter (6 attempts, 15 s per call, delays capped at 2 minutes), then give up with an error log; startup never waits. Logistics has no role editing API, so the startup push keeps auth current.
+- **Unused roles**: `GET /{tenant}/rbac/roles/unused` (config.manage) is a read-only report of custom roles nobody holds in any tenant (roles are platform-wide). System roles are never listed; nothing is deleted.
 
 ---
 
