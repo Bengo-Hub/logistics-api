@@ -13,6 +13,7 @@ import (
 	"github.com/bengobox/logistics-service/internal/ent/task"
 	"github.com/bengobox/logistics-service/internal/modules/fleet"
 	"github.com/bengobox/logistics-service/internal/modules/tasks"
+	"github.com/bengobox/logistics-service/internal/modules/yearrecap"
 )
 
 // AnalyticsHandler handles KPI and analytics endpoints.
@@ -20,6 +21,8 @@ type AnalyticsHandler struct {
 	db     *sql.DB
 	client *ent.Client
 	log    *zap.Logger
+	// recap serves the Year in Review routes when set (recap.go).
+	recap *yearrecap.Service
 }
 
 // NewAnalyticsHandler creates a new AnalyticsHandler.

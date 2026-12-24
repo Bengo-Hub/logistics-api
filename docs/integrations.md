@@ -187,6 +187,21 @@ Returns computed KPIs:
 }
 ```
 
+### Year in Review (Added 2026-12-24)
+
+The business's delivery year, and each rider's own year, in the shared `httpware/recap` shape that the shared-ui-lib `RecapPanel` renders. It is free on every plan behind the `year_recap` feature key.
+
+| Endpoint | Who | Returns |
+|----------|-----|---------|
+| `GET /{tenant}/recap?year=` | dispatchers and admins (`logistics.tasks.view`) | deliveries, on-time share, average time, distance, top zone, busiest month, weekday and hour, riders, growth on last year |
+| `GET /{tenant}/recap/launcher` | same | the recap the dashboard banner promotes now, or null outside the season |
+| `POST /{tenant}/recap/refresh` `{"year":2026}` | same | 202 `{"status":"computing"}`, or 429 with `Retry-After` inside the refresh cooldown |
+| `GET /{tenant}/riders/me/recap?year=` | the signed-in rider | their deliveries, distance, on-time share, rating and busiest day, or null when staff recaps are off |
+
+A year opens on `provisional_from` (1 December) as "so far" and becomes final on 1 January; past years stay viewable. Delivered means status delivered or completed, on time means proof of delivery captured by the SLA due time, and a rider is credited only for jobs whose assignment they kept (not declined or unassigned), the same rules as the analytics endpoints.
+
+Nothing is stored. Each read runs SQL aggregates over tasks, assignments, proofs of delivery and rider ratings (`internal/modules/yearrecap/queries.go`) and caches the result in Redis: a running year for the refresh cooldown, a finished year for 24 hours. Settings come from the built-in defaults, then `RECAP_DEFAULTS`, then the platform `service_configs` row `year_recap`, then the tenant's row (timezone, fiscal start, staff recaps on or off, cooldown).
+
 ---
 
 ## Map Services Integration (Valhalla + TileServer)

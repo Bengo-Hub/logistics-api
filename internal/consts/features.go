@@ -15,4 +15,6 @@ const (
 	FeatureRouteOptimisation = "route_optimisation"
 	// Tier 1.
 	FeatureRiderManagement = "rider_management"
+	// Every plan: the Year in Review for the business and each rider.
+	FeatureYearRecap = "year_recap"
 )

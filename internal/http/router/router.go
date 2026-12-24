@@ -481,6 +481,20 @@ func New(log *zap.Logger, health *handlers.HealthHandler, authMiddleware *authcl
 				})
 			}
 
+			if analyticsH.HasRecap() {
+				// Year in Review: free on every plan, behind the year_recap feature key.
+				recapFeature := appmw.RequireAnyFeature(cfg.Subscriptions.ServiceURL+"/upgrade", consts.FeatureYearRecap)
+				tenant.Group(func(rg chi.Router) {
+					rg.Use(recapFeature)
+					if rbacSvc != nil {
+						rg.Use(appmw.RequirePermission(rbacSvc, rbac.PermTaskView))
+					}
+					analyticsH.RegisterRecapRoutes(rg)
+				})
+				// The rider's own year is open to every rider, like /riders/me/tasks.
+				tenant.With(recapFeature).Get("/riders/me/recap", analyticsH.GetMyRecap)
+			}
+
 			if lh != nil {
 				// Rider self-service: JWT-resolved tasks for the current fleet member.
 				// Registered next to the other /riders/me/* routes (earnings).

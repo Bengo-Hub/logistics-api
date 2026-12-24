@@ -39,6 +39,7 @@ import (
 	"github.com/bengobox/logistics-service/internal/modules/tasks"
 	telemetrymod "github.com/bengobox/logistics-service/internal/modules/telemetry"
 	"github.com/bengobox/logistics-service/internal/modules/tenant"
+	"github.com/bengobox/logistics-service/internal/modules/yearrecap"
 	zonesmod "github.com/bengobox/logistics-service/internal/modules/zones"
 	"github.com/bengobox/logistics-service/internal/platform/authapi"
 	"github.com/bengobox/logistics-service/internal/platform/database"
@@ -415,6 +416,8 @@ func New(ctx context.Context) (*App, error) {
 	// Analytics KPI endpoint
 	analyticsHandler := handlers.NewAnalyticsHandler(entClient, log)
 	analyticsHandler.SetDB(sqlDB)
+	// Year in Review: computed on request from the task tables and cached in Redis.
+	analyticsHandler.SetRecap(yearrecap.NewService(yearrecap.NewStore(sqlDB), yearrecap.NewEntSettingsStore(entClient), cacheAside, log))
 
 	earningsHandler := handlers.NewEarningsHandler(log, entClient, earningsSvc)
 	earningsHandler.SetNotifications(notifSvc)
