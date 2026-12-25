@@ -30,14 +30,14 @@ const finalCacheTTL = 24 * time.Hour
 // Service computes the recaps.
 type Service struct {
 	store    *Store
-	settings SettingsStore
+	settings recap.OverrideStore
 	cache    *sharedcache.Aside
 	log      *zap.Logger
 	now      func() time.Time
 }
 
 // NewService builds the service. A nil cache computes every time.
-func NewService(store *Store, settings SettingsStore, cache *sharedcache.Aside, log *zap.Logger) *Service {
+func NewService(store *Store, settings recap.OverrideStore, cache *sharedcache.Aside, log *zap.Logger) *Service {
 	if log == nil {
 		log = zap.NewNop()
 	}
