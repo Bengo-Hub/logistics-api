@@ -975,12 +975,7 @@ func (s *Service) CreateTaskFromOrder(ctx context.Context, tenantID uuid.UUID, e
 		"order_id":     req.OrderID,
 		"order_number": req.OrderNumber,
 	}
-	if req.CashOnDelivery > 0 {
-		metadata["cash_on_delivery"] = req.CashOnDelivery
-		metadata["payment_method"] = "cod"
-	} else if req.PaymentMethod != "" {
-		metadata["payment_method"] = req.PaymentMethod
-	}
+	setCollect(metadata, req.CashOnDelivery, req.PaymentMethod)
 	if req.FulfillmentType != "" {
 		metadata["fulfillment_type"] = req.FulfillmentType
 	}

@@ -62,6 +62,7 @@ type App struct {
 	events              *nats.Conn
 	orderConsumer       *consumers.OrderReadyConsumer
 	orderCancelled      *consumers.OrderCancelledConsumer
+	orderItemsChanged   *consumers.OrderItemsChangedConsumer
 	transferConsumer    *consumers.TransferReadyConsumer
 	tenantPurgeConsumer *consumers.TenantPurgeConsumer
 	crmContactConsumer  *consumers.CRMContactConsumer
@@ -453,6 +454,7 @@ func New(ctx context.Context) (*App, error) {
 		events:              natsConn,
 		orderConsumer:       orderConsumer,
 		orderCancelled:      orderCancelledConsumer,
+		orderItemsChanged:   consumers.NewOrderItemsChangedConsumer(log, taskSvc),
 		transferConsumer:    transferConsumer,
 		tenantPurgeConsumer: tenantPurgeConsumer,
 		crmContactConsumer:  crmContactConsumer,
@@ -500,6 +502,17 @@ func (a *App) Run(ctx context.Context) error {
 			go func() {
 				if err := a.orderCancelled.Start(ctx, js); err != nil {
 					a.log.Error("order cancelled consumer stopped", zap.Error(err))
+				}
+			}()
+		}
+	}
+
+	// Keep delivery tasks in step with orders whose items or balance changed.
+	if a.orderItemsChanged != nil && a.events != nil {
+		if js, err := a.events.JetStream(); err == nil {
+			go func() {
+				if err := a.orderItemsChanged.Start(ctx, js); err != nil {
+					a.log.Error("order items changed consumer stopped", zap.Error(err))
 				}
 			}()
 		}

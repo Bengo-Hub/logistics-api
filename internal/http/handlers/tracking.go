@@ -113,6 +113,7 @@ func statusLabel(status string) string {
 		"completed":        "Completed",
 		"failed":           "Delivery Failed",
 		"cancelled":        "Cancelled",
+		"order_changed":    "Order Changed",
 	}
 	if l, ok := labels[status]; ok {
 		return l

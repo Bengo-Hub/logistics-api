@@ -247,6 +247,9 @@ pickup); nothing else keeps its own copy.
 - **Intake**: one Redis lease per upstream reference, so the same order arriving twice makes one
   task; steps keep outlet and customer details even without coordinates; S2S create returns the
   open task for a reference instead of a duplicate. `ordering.order.cancelled` cancels the task.
+  `ordering.order.items_changed` updates an open task's item list and the amount to collect, and
+  tells the rider holding the job (`job_changed` in the inbox). Older versions of an order are
+  ignored (`order_revision` and `order_as_of` in the task metadata).
 - **Tracking**: `GET /{tenant}/tasks/{id}/tracking` and the service-key
   `GET /api/v1/s2s/dispatch/{tenant}/tasks/{id}/tracking` return rider position (Redis GEO),
   last-seen time and the latest ETA (Redis, 10 minute expiry). Public tracking by code no longer
