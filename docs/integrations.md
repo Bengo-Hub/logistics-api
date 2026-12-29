@@ -40,6 +40,8 @@ Riders are either `freelance` (paid per delivery from pricing rules) or `staff` 
 
 Salary and per diem belong to erp-api. When a staff rider completes a task, logistics calls `POST {ERP_SERVICE_URL}/api/v1/hrm/claims/external` (X-API-Key + X-Tenant-ID) with the rider's auth user id, trip distance, start and end, and `source_key = logistics:task:<id>:per_diem`. erp-api applies its `hrm.per_diem_policy` (daily rate, job group rates, minimum distance, max days), creates a normal expense claim for HR approval and payroll, or answers 422 (`not_an_employee`, `per_diem_disabled`, `not_eligible`). The outcome is kept on the task as `metadata.per_diem_claim`. Admins (`POST /{tenant}/tasks/{id}/per-diem`) and the rider (`POST /{tenant}/riders/me/tasks/{id}/per-diem`) can raise it again, with the number of days for a multi-day trip; erp-api returns the existing claim for the same task.
 
+A staff rider follows their employee record (2026-12-29). The consumer `logistics-service-employee-upserted` reads `erp.employee.upserted`: when `terminated` or `deleted` is true the rider is suspended and gets no more jobs (`fleet.FollowEmployee`). The mark `metadata.suspended_by_exit` brings the rider back when the person is on staff again. A rider somebody suspended by hand stays suspended, a rider an admin activated after the exit stays active, and freelance riders are not touched.
+
 ## Who logistics serves: subscription and fleet gates (2026-10-11)
 
 Two checks, each in one place:

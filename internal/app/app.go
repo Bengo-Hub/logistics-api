@@ -66,6 +66,7 @@ type App struct {
 	transferConsumer    *consumers.TransferReadyConsumer
 	tenantPurgeConsumer *consumers.TenantPurgeConsumer
 	crmContactConsumer  *consumers.CRMContactConsumer
+	employeeConsumer    *consumers.EmployeeConsumer
 	outboxPublisher     *eventslib.Publisher
 	etaUpdater          *dispatch.ETAUpdater
 	batchScheduler      *dispatch.BatchScheduler
@@ -458,6 +459,7 @@ func New(ctx context.Context) (*App, error) {
 		transferConsumer:    transferConsumer,
 		tenantPurgeConsumer: tenantPurgeConsumer,
 		crmContactConsumer:  crmContactConsumer,
+		employeeConsumer:    consumers.NewEmployeeConsumer(log, fleetSvc),
 		outboxPublisher:     outboxPub,
 		etaUpdater:          etaUpdater,
 		batchScheduler:      batchScheduler,
@@ -502,6 +504,17 @@ func (a *App) Run(ctx context.Context) error {
 			go func() {
 				if err := a.orderCancelled.Start(ctx, js); err != nil {
 					a.log.Error("order cancelled consumer stopped", zap.Error(err))
+				}
+			}()
+		}
+	}
+
+	// Staff riders who left the company get no more jobs.
+	if a.employeeConsumer != nil && a.events != nil {
+		if js, err := a.events.JetStream(); err == nil {
+			go func() {
+				if err := a.employeeConsumer.Start(ctx, js); err != nil {
+					a.log.Error("employee consumer stopped", zap.Error(err))
 				}
 			}()
 		}

@@ -498,18 +498,27 @@ func (s *Service) SuspendMember(ctx context.Context, tenantID, memberID uuid.UUI
 		}
 		return nil, fmt.Errorf("fleet: get for suspend: %w", err)
 	}
-	updated, err := s.client.FleetMember.UpdateOne(m).SetStatus("suspended").Save(ctx)
+	return s.suspend(ctx, m, m.Metadata)
+}
+
+// suspend takes a loaded member off jobs, saves meta with it and tells the rider.
+func (s *Service) suspend(ctx context.Context, m *ent.FleetMember, meta map[string]any) (*ent.FleetMember, error) {
+	upd := s.client.FleetMember.UpdateOne(m).SetStatus("suspended")
+	if meta != nil {
+		upd.SetMetadata(meta)
+	}
+	updated, err := upd.Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("fleet: suspend: %w", err)
 	}
-	s.statusChanged(ctx, tenantID)
+	s.statusChanged(ctx, m.TenantID)
 
 	// Publish fleet member suspended event
 	if s.publisher != nil {
 		email, name := s.resolveUserInfo(ctx, m.UserID)
 		if email != "" {
-			if pubErr := s.publisher.PublishFleetMemberSuspended(ctx, tenantID, events.FleetMemberEventData{
-				MemberID: memberID.String(), UserID: m.UserID.String(),
+			if pubErr := s.publisher.PublishFleetMemberSuspended(ctx, m.TenantID, events.FleetMemberEventData{
+				MemberID: m.ID.String(), UserID: m.UserID.String(),
 				FleetID: m.FleetID.String(), UserEmail: email, UserName: name,
 				TenantSlug: s.resolveTenantSlug(ctx, m.FleetID),
 			}); pubErr != nil {
