@@ -151,9 +151,17 @@ func TestVehicleInTheBooks(t *testing.T) {
 		got.OutletID.String() != outlet || got.Metadata["litres"] != 20.0 || got.Description != "Fuel "+van.LicensePlate+": Shell" {
 		t.Fatalf("booked %+v", got)
 	}
-	none := ""
-	if van, err = svc.UpdateVehicle(ctx, tenantID, van.ID, UpdateVehicleRequest{OutletID: &none}); err != nil || vehicleOutlet(van) != nil {
-		t.Fatalf("the van no longer sells: %v, %v", van, err)
+	none, plate, chassis := "", "kda 124a", " ch2 "
+	van, err = svc.UpdateVehicle(ctx, tenantID, van.ID, UpdateVehicleRequest{LicensePlate: &plate, ChassisNo: &chassis, Model: &none})
+	if err != nil || van.LicensePlate != "KDA 124A" || van.Model != "Unknown" || van.Metadata[MetaChassisNo] != "CH2" || van.Metadata[MetaOutletID] != outlet {
+		t.Fatalf("a corrected vehicle keeps its outlet: %v, %v", van, err)
+	}
+	if cc := costCentre(van); cc.Ref != ref || cc.Code != "KDA 124A" {
+		t.Fatalf("a new plate renames the same cost centre: %+v", cc)
+	}
+	if van, err = svc.UpdateVehicle(ctx, tenantID, van.ID, UpdateVehicleRequest{OutletID: &none, ChassisNo: &none}); err != nil ||
+		vehicleOutlet(van) != nil || van.Metadata[MetaChassisNo] != nil {
+		t.Fatalf("the van no longer sells and has no chassis number: %v, %v", van, err)
 	}
 	if costs, err := svc.VehicleCosts(ctx, tenantID, van.ID, now, now); err != nil || costs.Currency != ref {
 		t.Fatalf("costs %+v, %v", costs, err)

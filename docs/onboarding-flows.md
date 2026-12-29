@@ -211,6 +211,8 @@ amounts (`fleet/vehicle_costs.go`, client `platform/treasury`).
   the event `logistics.fleet.vehicle_saved` and closed by `logistics.fleet.vehicle_deleted`; its key
   there is `logistics.vehicle:<id>`, so a new plate keeps the history. A vehicle from before this date
   gets its cost centre with its next change or its first cost.
+- `PATCH /fleet/vehicles/{id}` corrects the plate, type, make, model and `chassis_no` (Edit on the
+  Vehicles page), so a wrong plate never needs a delete, which would close the cost centre.
 - A rider's own vehicle (`metadata.owner = rider`) has none: its costs are the rider's.
 - `POST /fleet/vehicles/{id}/costs` books a paid cost (fuel, repair, service, tyres, toll, parking,
   insurance, other) with the account it was paid from. Litres and the odometer travel with it.

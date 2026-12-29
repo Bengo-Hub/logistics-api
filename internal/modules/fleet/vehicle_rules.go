@@ -1,6 +1,7 @@
 package fleet
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -60,9 +61,14 @@ func NormalizePlate(p string) string {
 	return strings.ToUpper(strings.Join(strings.Fields(p), " "))
 }
 
+// orUnknown fills a blank make or model, because the schema requires them and a rider's own bike
+// often has neither on paper.
+func orUnknown(s string) string {
+	return cmp.Or(strings.TrimSpace(s), "Unknown")
+}
+
 // CreateVehicleRecord is the one place a vehicle row is built. vc is the client or a
-// transaction's client. Make and model default to "Unknown" because the schema requires them
-// and a rider's own bike often has neither on paper.
+// transaction's client.
 func CreateVehicleRecord(ctx context.Context, vc *ent.VehicleClient, tenantID, fleetID uuid.UUID, req CreateVehicleRequest, meta map[string]any) (*ent.Vehicle, error) {
 	vt, err := NormalizeVehicleType(req.VehicleType)
 	if err != nil {
@@ -72,19 +78,12 @@ func CreateVehicleRecord(ctx context.Context, vc *ent.VehicleClient, tenantID, f
 	if plate == "" {
 		return nil, fmt.Errorf("fleet: number plate is required")
 	}
-	makeName, model := strings.TrimSpace(req.Make), strings.TrimSpace(req.Model)
-	if makeName == "" {
-		makeName = "Unknown"
-	}
-	if model == "" {
-		model = "Unknown"
-	}
 	b := vc.Create().
 		SetTenantID(tenantID).
 		SetFleetID(fleetID).
 		SetVehicleType(vt).
-		SetMake(makeName).
-		SetModel(model).
+		SetMake(orUnknown(req.Make)).
+		SetModel(orUnknown(req.Model)).
 		SetLicensePlate(plate).
 		SetStatus("active").
 		SetComplianceStatus("pending")

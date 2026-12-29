@@ -66,7 +66,8 @@
 ### 8.3 Expense Export to Treasury
 
 Note 2026-10-10: staff rider per diem and allowances do not go through this path; they are erp-api claims (see 8.2). Fuel, toll and parking for staff drivers should follow the same erp-api claim route rather than a logistics expenses table.
-- [ ] Expense ingestion, built 2026-12-29, not released yet (plan `.claude/plans/vehicle-costs-and-van-outlets-2026-12-29.md`): `POST /fleet/vehicles/{id}/costs` books a paid cost straight in treasury. There is no `expenses` table here. A cost a driver paid from their own pocket stays an erp-api claim.
+- State 2026-12-29: this service's part of the next three items is live. They work for a business only once the matching treasury-api release (commit `de6bed5d`) and the Costs screen of logistics-ui are out; until then the cost routes answer with an error. Tick them then.
+- [ ] Expense ingestion (plan `.claude/plans/vehicle-costs-and-van-outlets-2026-12-29.md`): `POST /fleet/vehicles/{id}/costs` books a paid cost straight in treasury. There is no `expenses` table here. A cost a driver paid from their own pocket stays an erp-api claim.
 - [ ] GL mapping, built with it: logistics sends an expense category code (`FUEL`, `TOLLS_PARKING`, `VEHICLE_REPAIRS`, `VEHICLE_INSURANCE`, `VEHICLE_OTHER`) and treasury posts it to 6210 Motor Vehicle Running Costs. A tenant that wants another account makes its own category with the same code in treasury.
 - [ ] Cost centre support, built with it: every vehicle of the business has its own cost centre in treasury, and a van that sells books its costs on its outlet.
 - [ ] Receipt upload: a receipt is attached to the expense in treasury for now; a photo from the Vehicles page is still open.

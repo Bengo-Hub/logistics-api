@@ -809,6 +809,8 @@ type UpdateVehicleRequest struct {
 	Model        *string `json:"model,omitempty"`
 	LicensePlate *string `json:"license_plate,omitempty"`
 	Status       *string `json:"status,omitempty"`
+	// ChassisNo is kept in metadata, "" removes it.
+	ChassisNo *string `json:"chassis_no,omitempty"`
 	// OutletID is the outlet a van sells for, "" when it no longer sells.
 	OutletID *string `json:"outlet_id,omitempty"`
 }
@@ -834,10 +836,10 @@ func (s *Service) UpdateVehicle(ctx context.Context, tenantID, vehicleID uuid.UU
 		upd = upd.SetVehicleType(vt)
 	}
 	if req.Make != nil {
-		upd = upd.SetMake(*req.Make)
+		upd = upd.SetMake(orUnknown(*req.Make))
 	}
 	if req.Model != nil {
-		upd = upd.SetModel(*req.Model)
+		upd = upd.SetModel(orUnknown(*req.Model))
 	}
 	if req.LicensePlate != nil {
 		plate := NormalizePlate(*req.LicensePlate)
@@ -849,9 +851,15 @@ func (s *Service) UpdateVehicle(ctx context.Context, tenantID, vehicleID uuid.UU
 	if req.Status != nil {
 		upd = upd.SetStatus(*req.Status)
 	}
+	meta := map[string]any{}
+	maps.Copy(meta, existing.Metadata)
+	if req.ChassisNo != nil {
+		delete(meta, MetaChassisNo)
+		if chassis := strings.ToUpper(strings.TrimSpace(*req.ChassisNo)); chassis != "" {
+			meta[MetaChassisNo] = chassis
+		}
+	}
 	if req.OutletID != nil {
-		meta := map[string]any{}
-		maps.Copy(meta, existing.Metadata)
 		delete(meta, MetaOutletID)
 		if raw := strings.TrimSpace(*req.OutletID); raw != "" {
 			id, err := uuid.Parse(raw)
@@ -869,6 +877,8 @@ func (s *Service) UpdateVehicle(ctx context.Context, tenantID, vehicleID uuid.UU
 			}
 			meta[MetaOutletID] = id.String()
 		}
+	}
+	if req.ChassisNo != nil || req.OutletID != nil {
 		upd = upd.SetMetadata(meta)
 	}
 
