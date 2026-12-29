@@ -17,9 +17,9 @@ import (
 	"github.com/bengobox/logistics-service/internal/ent"
 )
 
-// A staff rider follows their employee record; freelance riders and riders suspended by hand do not.
-// Runs on a throwaway schema of the local logistics database.
-func TestFollowEmployee(t *testing.T) {
+// testDB opens a throwaway schema of the local logistics database.
+func testDB(t *testing.T) (*ent.Client, *sql.DB) {
+	t.Helper()
 	url := os.Getenv("LOGISTICS_TEST_DATABASE_URL")
 	if url == "" {
 		url = "postgres://postgres:postgres@localhost:5432/logistics?sslmode=disable"
@@ -28,7 +28,7 @@ func TestFollowEmployee(t *testing.T) {
 	if err != nil || admin.Ping() != nil {
 		t.Skip("local postgres unavailable")
 	}
-	schema := "lg_staff_exit_" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	schema := "lg_fleet_" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
 	if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
 		t.Fatal(err)
 	}
@@ -39,11 +39,16 @@ func TestFollowEmployee(t *testing.T) {
 	}
 	client := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 	t.Cleanup(func() { _ = client.Close() })
-	ctx := context.Background()
-	if err := client.Schema.Create(ctx); err != nil {
+	if err := client.Schema.Create(context.Background()); err != nil {
 		t.Fatalf("schema: %v", err)
 	}
+	return client, db
+}
 
+// A staff rider follows their employee record; freelance riders and riders suspended by hand do not.
+func TestFollowEmployee(t *testing.T) {
+	client, _ := testDB(t)
+	ctx := context.Background()
 	now := time.Now()
 	tenantID := uuid.New()
 	client.Tenant.Create().SetID(tenantID).SetName("Shop").SetSlug("shop").SetStatus("active").

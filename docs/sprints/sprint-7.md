@@ -66,21 +66,10 @@
 ### 8.3 Expense Export to Treasury
 
 Note 2026-10-10: staff rider per diem and allowances do not go through this path; they are erp-api claims (see 8.2). Fuel, toll and parking for staff drivers should follow the same erp-api claim route rather than a logistics expenses table.
-- [ ] Expense ingestion:
-  - `POST /v1/{tenant}/expenses` → accepts expense from logistics (fuel, toll, parking, maintenance)
-  - Required fields: `route_id`, `vehicle_id`, `driver_id`, `category`, `amount`, `currency`, `cost_center`, `project`, `receipt_url`
-  - Store in local `expenses` table (temporary) or emit directly to treasury
-- [ ] GL mapping:
-  - Category → GL account mapping (configurable per tenant)
-  - Defaults: `fuel` → `Expenses:Vehicle:Fuel`, `toll` → `Expenses:Vehicle:Toll`
-  - Treasury receives expense with `gl_account_code` for posting
-- [ ] Cost center support:
-  - `cost_center` field links to treasury cost center (for multi-branch reporting)
-  - `project` field for project-based allocation
-- [ ] Receipt upload:
-  - `POST /v1/{tenant}/expenses/{id}/receipt` → upload receipt image (S3)
-  - Store URL in `expenses.receipt_url`
-  - Treasury can fetch receipt for invoice matching
+- [ ] Expense ingestion, built 2026-12-29, not released yet (plan `.claude/plans/vehicle-costs-and-van-outlets-2026-12-29.md`): `POST /fleet/vehicles/{id}/costs` books a paid cost straight in treasury. There is no `expenses` table here. A cost a driver paid from their own pocket stays an erp-api claim.
+- [ ] GL mapping, built with it: logistics sends an expense category code (`FUEL`, `TOLLS_PARKING`, `VEHICLE_REPAIRS`, `VEHICLE_INSURANCE`, `VEHICLE_OTHER`) and treasury posts it to 6210 Motor Vehicle Running Costs. A tenant that wants another account makes its own category with the same code in treasury.
+- [ ] Cost centre support, built with it: every vehicle of the business has its own cost centre in treasury, and a van that sells books its costs on its outlet.
+- [ ] Receipt upload: a receipt is attached to the expense in treasury for now; a photo from the Vehicles page is still open.
 - [ ] Mileage reimbursement:
   - `POST /v1/{tenant}/mileage-logs` → driver logs mileage (start/end odometer, route_id)
   - Calculate: `(end_odometer - start_odometer) * per_km_rate` (from policy)

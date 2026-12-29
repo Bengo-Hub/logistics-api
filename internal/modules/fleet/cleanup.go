@@ -86,16 +86,11 @@ func (s *Service) cleanupStaleRiders(ctx context.Context) {
 			}
 		}
 
-		// Delete vehicle if exists
-		if m.VehicleID != nil {
-			_ = s.client.Vehicle.DeleteOneID(*m.VehicleID).Exec(ctx)
-		}
-
-		// Delete fleet member
 		if err := s.client.FleetMember.DeleteOneID(m.ID).Exec(ctx); err != nil {
 			s.log.Error("cleanup: delete stale member", zap.String("member_id", m.ID.String()), zap.Error(err))
 			continue
 		}
+		s.deleteRidersVehicle(ctx, m.VehicleID)
 
 		s.log.Info("cleanup: removed stale rider application",
 			zap.String("member_id", m.ID.String()),

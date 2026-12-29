@@ -603,6 +603,63 @@ paths:
         '200': {description: "Vehicle with its insurance view (status valid | expiring | expired | missing | not_required, days_left, block)"}
         '400': {description: Missing policy number or expiry, bad dates, or an expired policy}
         '404': {description: Vehicle not found}
+  /api/v1/{tenant}/fleet/vehicles/cost-accounts:
+    get:
+      tags: [Fleet]
+      summary: Accounts a vehicle cost can be paid from
+      description: Needs logistics.fleet.manage. Names and types only, from treasury-api. Balances are never sent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: tenant, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: "{data: [{id, account_name, account_type}]}"}
+        '502': {description: Treasury cannot be reached}
+  /api/v1/{tenant}/fleet/vehicles/{vehicleId}/costs:
+    parameters:
+      - {name: tenant, in: path, required: true, schema: {type: string}}
+      - {name: vehicleId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [Fleet]
+      summary: What a vehicle has cost, and its fuel use
+      description: Needs logistics.fleet.manage. The amounts come from the vehicle's cost centre in treasury-api. The period is at most a year, by default the last 12 months.
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200': {description: "{total, currency, by_category, by_month, expenses, fuel: {km, litres, litres_per_100km}}"}
+        '400': {description: Bad period, or a vehicle that belongs to the rider}
+        '404': {description: Vehicle not found}
+        '502': {description: Treasury cannot be reached}
+    post:
+      tags: [Fleet]
+      summary: Book a paid cost on a vehicle
+      description: Needs logistics.fleet.manage. Booked in treasury-api on the vehicle's cost centre, and on the outlet a van sells for. Sending the same request_id again books nothing new.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_id, kind, amount, paid_from_account_id]
+              properties:
+                request_id: {type: string, format: uuid}
+                kind: {type: string, enum: [fuel, repair, service, tyres, toll, parking, insurance, other]}
+                amount: {type: string, example: "3500.00"}
+                date: {type: string, format: date, description: Today when left out}
+                paid_from_account_id: {type: string, format: uuid}
+                litres: {type: number}
+                odometer_km: {type: number}
+                note: {type: string}
+      responses:
+        '201': {description: Booked}
+        '400': {description: A missing or wrong value, or a vehicle that belongs to the rider}
+        '404': {description: Vehicle not found}
+        '502': {description: Treasury cannot be reached}
   /api/v1/{tenant}/riders/me/vehicle/insurance:
     put:
       tags: [Riders]

@@ -70,7 +70,8 @@ Plan features alone are not used (every PowerSuite tier carries `basic_logistics
 - **Inventory**: Webhooks `inventory.transfer.created`, `inventory.transfer.completed`; REST for availability (e.g. zone/branch) when needed for dispatch. See plan.md §2.5.
 - **POS**: Webhooks `pos.order.ready`, `pos.order.handoff` for pickup/curbside flows.
 - **Notifications**: Outbound only — logistics publishes events that notifications-api consumes for customer ETA and SLA alerts.
-- **Treasury**: REST for expenses, payouts, bills; events `treasury.payout.completed`, `treasury.expense.approved`. See plan.md §2.5.
+- **Treasury**: REST for payouts; events `treasury.payout.completed`, `treasury.expense.approved`. See plan.md §2.5.
+- **Treasury, vehicle costs (2026-12-29)**: `platform/treasury` calls `GET /api/v1/s2s/{tenant}/cost-centers/costs`, `POST /api/v1/s2s/{tenant}/expenses` and `GET /api/v1/s2s/{tenant}/bank-accounts` with the internal service key. Amounts stay in treasury; see "Vehicle costs and vans that sell" in `onboarding-flows.md`.
 
 ---
 
@@ -87,6 +88,8 @@ Plan features alone are not used (every PowerSuite tier carries `basic_logistics
 | `logistics.task.completed` | Delivery completed | Ordering-backend, notifications |
 | `logistics.task.cancelled` | Task cancelled | Ordering-backend |
 | `logistics.route.updated` | ETA/route updated | Ordering-backend, notifications |
+| `logistics.fleet.vehicle_saved` | A vehicle of the business is added or changed (`vehicle_id`, `ref`, `code`, `name`) | Treasury (opens or renames its cost centre) |
+| `logistics.fleet.vehicle_deleted` | A vehicle of the business is deleted (same payload) | Treasury (closes its cost centre) |
 
 These task events carry the customer keys below (`withCustomer` in
 `internal/modules/tasks/customer.go`, serialised by `TaskEventData.toMap` in

@@ -233,6 +233,7 @@ func (s *Service) saveOnboarded(ctx context.Context, tenantID, fleetID, authID u
 	}
 
 	var vehicleID *uuid.UUID
+	var created *ent.Vehicle
 	switch {
 	case req.VehicleID != nil:
 		if err := requireFreeVehicle(ctx, s.client, tx, tenantID, *req.VehicleID, uuid.Nil); err != nil {
@@ -244,7 +245,7 @@ func (s *Service) saveOnboarded(ctx context.Context, tenantID, fleetID, authID u
 		if err != nil {
 			return nil, err
 		}
-		vehicleID = &v.ID
+		vehicleID, created = &v.ID, v
 	}
 
 	b := tx.FleetMember.Create().
@@ -273,6 +274,9 @@ func (s *Service) saveOnboarded(ctx context.Context, tenantID, fleetID, authID u
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("fleet: onboard: %w", err)
+	}
+	if created != nil {
+		s.vehicleSaved(ctx, created)
 	}
 	return m, nil
 }

@@ -204,6 +204,28 @@ shows the trips and per diem screen only to payroll riders.
   (`POST /fleet/vehicles` with `member_id`), or pick a free fleet vehicle and Link. From the Vehicles
   page, "Assign to rider" on a vehicle card. The add-rider dialog does the same for a new internal rider.
 
+### Vehicle costs and vans that sell (2026-12-29)
+What a vehicle costs is money, so treasury-api keeps it. This service sends and reads it and stores no
+amounts (`fleet/vehicle_costs.go`, client `platform/treasury`).
+- Every vehicle of the business has a cost centre in treasury, with the plate as code. It is opened by
+  the event `logistics.fleet.vehicle_saved` and closed by `logistics.fleet.vehicle_deleted`; its key
+  there is `logistics.vehicle:<id>`, so a new plate keeps the history. A vehicle from before this date
+  gets its cost centre with its next change or its first cost.
+- A rider's own vehicle (`metadata.owner = rider`) has none: its costs are the rider's.
+- `POST /fleet/vehicles/{id}/costs` books a paid cost (fuel, repair, service, tyres, toll, parking,
+  insurance, other) with the account it was paid from. Litres and the odometer travel with it.
+  `request_id` makes it safe to send twice.
+- `GET /fleet/vehicles/{id}/costs?from=&to=` gives the total, the split by category and by month and the
+  latest entries. The totals are read from the ledger, so a garage bill booked on the cost centre in
+  treasury counts too. Fuel use (litres per 100 km) is worked out between the first and the last fill
+  with an odometer reading.
+- A van that sells is a normal outlet of the business: auth-api has the outlet, inventory-api its stock
+  location, treasury-api its sales target and pos-api its till. The vehicle only names it
+  (`metadata.outlet_id`, set with `PATCH /fleet/vehicles/{id}` and `outlet_id`), and the van's costs are
+  booked on that outlet, so its profit is after fuel and repairs.
+- An expired rider application removes the vehicle only when the rider registered it. Until 2026-12-29
+  this job also deleted a vehicle of the business that was linked to the application.
+
 ### Vehicle insurance (2026-10-18)
 Riders get no jobs on a vehicle that may not carry them. One rule, `fleet.VehicleBlock` (Go) and
 `fleet.DispatchablePredicate` (the same rule in SQL, so dispatch stays one indexed query):
@@ -300,6 +322,7 @@ on the vehicle and to the business contact (templates `logistics/vehicle_insuran
 - `POST /fleet/vehicles` — Create vehicle (optional `chassis_no`, `insurance`, `member_id` to link a rider)
 - `PATCH /fleet/vehicles/{id}` and `DELETE /fleet/vehicles/{id}` — Update or delete (delete refused while linked)
 - `PUT /fleet/vehicles/{id}/insurance` — Record or renew the policy (reactivates a vehicle deactivated for expiry)
+- `GET /fleet/vehicles/{id}/costs`, `POST /fleet/vehicles/{id}/costs`, `GET /fleet/vehicles/cost-accounts`: costs of a vehicle, booked in treasury
 - `PUT /riders/me/vehicle/insurance` — The rider renews their linked vehicle's policy
 
 ### Rider Profile (Identity)

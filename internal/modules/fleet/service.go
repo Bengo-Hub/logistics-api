@@ -3,6 +3,7 @@ package fleet
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	entfleet "github.com/bengobox/logistics-service/internal/ent/fleet"
 	"github.com/bengobox/logistics-service/internal/ent/fleetmember"
 	"github.com/bengobox/logistics-service/internal/ent/logisticsrole"
+	entoutlet "github.com/bengobox/logistics-service/internal/ent/outlet"
 	"github.com/bengobox/logistics-service/internal/ent/predicate"
 	entuser "github.com/bengobox/logistics-service/internal/ent/user"
 	"github.com/bengobox/logistics-service/internal/ent/userroleassignment"
@@ -43,6 +45,7 @@ type Service struct {
 	auth        *authapi.Client
 	mail        *notify.Client
 	riderAppURL string
+	books       Books // costs of vehicles (SetBooks)
 }
 
 // OnStatusChange registers a callback run after a rider's status may have changed (the task
@@ -587,13 +590,7 @@ func (s *Service) DeleteMember(ctx context.Context, tenantID, memberID uuid.UUID
 	if err := s.client.FleetMember.DeleteOneID(m.ID).Exec(ctx); err != nil {
 		return fmt.Errorf("fleet: delete member: %w", err)
 	}
-	// A vehicle the rider registered on their own profile goes with them. One the business
-	// owns is a fleet asset and stays for the next rider.
-	if m.VehicleID != nil {
-		if v, verr := s.client.Vehicle.Get(ctx, *m.VehicleID); verr == nil && v.Metadata[MetaVehicleOwner] == VehicleOwnerRider {
-			_ = s.client.Vehicle.DeleteOne(v).Exec(ctx)
-		}
-	}
+	s.deleteRidersVehicle(ctx, m.VehicleID)
 	s.statusChanged(ctx, tenantID)
 
 	s.log.Info("deleted fleet member",
@@ -602,6 +599,17 @@ func (s *Service) DeleteMember(ctx context.Context, tenantID, memberID uuid.UUID
 	)
 
 	return nil
+}
+
+// deleteRidersVehicle removes the vehicle of a rider who is gone when the rider registered it on
+// their own profile. One the business owns is a fleet asset and stays for the next rider.
+func (s *Service) deleteRidersVehicle(ctx context.Context, vehicleID *uuid.UUID) {
+	if vehicleID == nil {
+		return
+	}
+	if v, err := s.client.Vehicle.Get(ctx, *vehicleID); err == nil && riderOwned(v) {
+		_ = s.client.Vehicle.DeleteOne(v).Exec(ctx)
+	}
 }
 
 // RateRiderRequest is the DTO for rating a rider after delivery.
@@ -758,6 +766,7 @@ func (s *Service) CreateVehicle(ctx context.Context, tenantID, fleetID uuid.UUID
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("fleet: create vehicle: %w", err)
 	}
+	s.vehicleSaved(ctx, v)
 
 	s.log.Info("vehicle created",
 		zap.String("vehicle_id", v.ID.String()),
@@ -800,6 +809,8 @@ type UpdateVehicleRequest struct {
 	Model        *string `json:"model,omitempty"`
 	LicensePlate *string `json:"license_plate,omitempty"`
 	Status       *string `json:"status,omitempty"`
+	// OutletID is the outlet a van sells for, "" when it no longer sells.
+	OutletID *string `json:"outlet_id,omitempty"`
 }
 
 // UpdateVehicle applies a partial update to a tenant-owned vehicle.
@@ -838,6 +849,28 @@ func (s *Service) UpdateVehicle(ctx context.Context, tenantID, vehicleID uuid.UU
 	if req.Status != nil {
 		upd = upd.SetStatus(*req.Status)
 	}
+	if req.OutletID != nil {
+		meta := map[string]any{}
+		maps.Copy(meta, existing.Metadata)
+		delete(meta, MetaOutletID)
+		if raw := strings.TrimSpace(*req.OutletID); raw != "" {
+			id, err := uuid.Parse(raw)
+			if err != nil {
+				return nil, fmt.Errorf("fleet: unknown outlet")
+			}
+			// The outlet mirror here is only complete for tenants with active riders, so an outlet
+			// it does not have is accepted; one it knows as another company's is not.
+			foreign, err := s.client.Outlet.Query().Where(entoutlet.ID(id), entoutlet.TenantIDNEQ(tenantID)).Exist(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("fleet: check outlet: %w", err)
+			}
+			if foreign {
+				return nil, fmt.Errorf("fleet: unknown outlet")
+			}
+			meta[MetaOutletID] = id.String()
+		}
+		upd = upd.SetMetadata(meta)
+	}
 
 	v, err := upd.Save(ctx)
 	if err != nil {
@@ -846,6 +879,7 @@ func (s *Service) UpdateVehicle(ctx context.Context, tenantID, vehicleID uuid.UU
 		}
 		return nil, fmt.Errorf("fleet: update vehicle: %w", err)
 	}
+	s.vehicleSaved(ctx, v)
 	return v, nil
 }
 
@@ -875,6 +909,7 @@ func (s *Service) DeleteVehicle(ctx context.Context, tenantID, vehicleID uuid.UU
 	if err := s.client.Vehicle.DeleteOne(existing).Exec(ctx); err != nil {
 		return fmt.Errorf("fleet: delete vehicle: %w", err)
 	}
+	s.vehicleDeleted(ctx, existing)
 	return nil
 }
 

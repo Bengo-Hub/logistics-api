@@ -113,6 +113,7 @@ type VehicleResponse struct {
 	*ent.Vehicle
 	AssignedTo *VehicleAssignee     `json:"assigned_to,omitempty"`
 	ChassisNo  string               `json:"chassis_no,omitempty"`
+	OutletID   string               `json:"outlet_id,omitempty"` // the outlet a van sells for
 	Insurance  *fleet.InsuranceView `json:"insurance,omitempty"`
 }
 
@@ -120,6 +121,7 @@ type VehicleResponse struct {
 func toVehicleResponse(v *ent.Vehicle, p fleet.InsurancePolicy, now time.Time) *VehicleResponse {
 	r := &VehicleResponse{Vehicle: signVehicleMedia(v), Insurance: fleet.InsuranceStatusOf(v, p, now)}
 	r.ChassisNo, _ = v.Metadata[fleet.MetaChassisNo].(string)
+	r.OutletID, _ = v.Metadata[fleet.MetaOutletID].(string)
 	return r
 }
 

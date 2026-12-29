@@ -48,6 +48,7 @@ import (
 	"github.com/bengobox/logistics-service/internal/platform/marketflow"
 	"github.com/bengobox/logistics-service/internal/platform/notify"
 	"github.com/bengobox/logistics-service/internal/platform/subscriptions"
+	"github.com/bengobox/logistics-service/internal/platform/treasury"
 	"github.com/bengobox/logistics-service/internal/rolesync"
 	"github.com/bengobox/logistics-service/internal/shared/logger"
 )
@@ -288,6 +289,8 @@ func New(ctx context.Context) (*App, error) {
 		notify.NewClient(cfg.Notifications.ServiceURL, cfg.Notifications.APIKey, cfg.Notifications.RequestTimeout),
 		cfg.Notifications.RiderAppURL,
 	)
+	// Treasury keeps what each vehicle cost; this service keeps no amounts.
+	fleetSvc.SetBooks(treasury.NewClient(cfg.Treasury.ServiceURL, cfg.Treasury.InternalServiceKey, cfg.Treasury.RequestTimeout))
 	identitySvc.SetRiderApplications(fleetSvc.Apply)
 	fleetSvc.OnStatusChange(func(ctx context.Context, tenantID uuid.UUID) {
 		taskSvc.InvalidateFleetGate(ctx, tenantID)

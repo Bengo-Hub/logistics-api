@@ -133,6 +133,24 @@ func (p *Publisher) PublishVehicleInsurance(ctx context.Context, tenantID uuid.U
 	})
 }
 
+// Vehicle events. treasury-api keeps a cost centre for every vehicle of the business.
+const (
+	EventVehicleSaved   = "fleet.vehicle_saved"
+	EventVehicleDeleted = "fleet.vehicle_deleted"
+)
+
+// VehicleEventData names a vehicle and its cost centre: Ref never changes, Code is the plate.
+type VehicleEventData struct {
+	VehicleID, Ref, Code, Name string
+}
+
+// PublishVehicle publishes one of the EventVehicle* events.
+func (p *Publisher) PublishVehicle(ctx context.Context, tenantID uuid.UUID, eventType string, d VehicleEventData) error {
+	return p.publish(ctx, tenantID, "logistics", eventType, map[string]interface{}{
+		"tenant_id": tenantID.String(), "vehicle_id": d.VehicleID, "ref": d.Ref, "code": d.Code, "name": d.Name,
+	})
+}
+
 // PublishFleetMemberInvited publishes a fleet.member_invited event.
 func (p *Publisher) PublishFleetMemberInvited(ctx context.Context, tenantID uuid.UUID, data FleetMemberEventData) error {
 	return p.publish(ctx, tenantID, "logistics", "fleet.member_invited", data.toMap())
